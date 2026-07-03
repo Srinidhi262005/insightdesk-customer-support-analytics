@@ -1,0 +1,118 @@
+# INSIGHTDESK POWER BI MODEL IMPLEMENTATION SPECIFICATION
+# THIS FILE SERVES AS THE BLUEPRINT AND IMPLEMENTATION SCHEMA FOR InsightDesk.pbix
+
+This document specifies the exact Power BI model schema, data transformation parameters, and relationship definitions required to compile and run the InsightDesk Customer Support Analytics dashboard.
+
+---
+
+## 1. DATA SOURCE CONFIGURATION (Power Query / M-Code)
+
+To construct this Power BI model, load the cleaned CSV files from the project data catalog (`/InsightDesk/data/raw/` or `processed/`) into Power BI Desktop via the **Folder** or **CSV/Text** connector.
+
+### Table: tickets
+* **Source Path:** `tickets.csv`
+* **Data Transformations:**
+  * Convert `created_at` and `resolved_at` to **Date/Time** format.
+  * Convert `resolution_time_minutes` to **Whole Number** (Integer).
+  * Convert `customer_rating` to **Whole Number** (Integer).
+  * Ensure `customer_id`, `agent_id`, `product_id`, `category_id`, and `channel_id` are loaded as **Text** or **Whole Number** keys.
+
+### Table: customers
+* **Source Path:** `customers.csv`
+* **Data Transformations:**
+  * Convert `age` to **Whole Number**.
+  * Keep `customer_id` as the primary key.
+
+### Table: agents
+* **Source Path:** `agents.csv`
+* **Data Transformations:**
+  * Keep `agent_id` as the primary key.
+
+### Table: products
+* **Source Path:** `products.csv`
+* **Data Transformations:**
+  * Keep `product_id` as the primary key.
+
+### Table: regions
+* **Source Path:** `regions.csv`
+* **Data Transformations:**
+  * Keep `region_id` as the primary key.
+
+### Table: support_channels
+* **Source Path:** `support_channels.csv`
+* **Data Transformations:**
+  * Keep `channel_id` as the primary key.
+
+### Table: ticket_categories
+* **Source Path:** `ticket_categories.csv`
+* **Data Transformations:**
+  * Keep `category_id` as the primary key.
+
+---
+
+## 2. STANDARD CALENDAR DIMENSION (M-Query)
+
+To ensure robust time-intelligence calculations, generate a dedicated `calendar` dimension table using the following Power Query / M-code:
+
+```m
+let
+    StartDate = #date(2025, 1, 1),
+    EndDate = #date(2026, 12, 31),
+    NumberOfDays = Duration.Days(EndDate - StartDate) + 1,
+    DatesList = List.Dates(StartDate, NumberOfDays, #duration(1, 0, 0, 0)),
+    TableFromList = Table.FromList(DatesList, Splitter.SplitByNothing(), {"Date"}, null, ExtraValues.Error),
+    ChangedType = Table.TransformColumnTypes(TableFromList, {{"Date", type date}}),
+    AddYear = Table.AddColumn(ChangedType, "Year", each Date.Year([Date]), Int64.Type),
+    AddMonthNum = Table.AddColumn(AddYear, "Month Number", each Date.Month([Date]), Int64.Type),
+    AddMonthName = Table.AddColumn(AddMonthNum, "Month Name", each Date.MonthName([Date]), type text),
+    AddQuarter = Table.AddColumn(AddMonthName, "Quarter", each "Q" & Text.From(Date.QuarterOfYear([Date])), type text),
+    AddDayOfWeek = Table.AddColumn(AddQuarter, "Day of Week Number", each Date.DayOfWeek([Date], Day.Monday) + 1, Int64.Type),
+    AddDayOfWeekName = Table.AddColumn(AddDayOfWeek, "Day of Week Name", each Date.DayOfWeekName([Date]), type text),
+    AddMonthYear = Table.AddColumn(AddDayOfWeekName, "Month-Year", each Text.Start(Date.MonthName([Date]), 3) & "-" & Text.From(Date.Year([Date])), type text),
+    AddHour = Table.AddColumn(AddMonthYear, "Hour", each Date.Hour([Date]), Int64.Type)
+in
+    AddHour
+```
+
+---
+
+## 3. RELATIONSHIPS & CARDINALITY STAR SCHEMA
+
+Verify the following relationship definitions inside the Power BI Model View:
+
+| From Table (Dimension) | From Key | To Table (Fact) | To Key | Cardinality | Filter Direction |
+|-------------------------|----------|-----------------|--------|-------------|------------------|
+| `customers`             | `customer_id` | `tickets` | `customer_id` | 1 to Many (*) | Single           |
+| `agents`                | `agent_id`    | `tickets` | `agent_id`    | 1 to Many (*) | Single           |
+| `products`              | `product_id`  | `tickets` | `product_id`  | 1 to Many (*) | Single           |
+| `ticket_categories`     | `category_id` | `tickets` | `category_id` | 1 to Many (*) | Single           |
+| `support_channels`      | `channel_id`  | `tickets` | `channel_id`  | 1 to Many (*) | Single           |
+| `regions`               | `region_id`   | `customers` | `region_id`  | 1 to Many (*) | Single           |
+| `regions`               | `region_id`   | `agents`    | `region_id`  | 1 to Many (*) | Single           |
+| `calendar`              | `Date`        | `tickets`   | `created_at` (Date only) | 1 to Many (*) | Single |
+
+---
+
+## 4. EXECUTIVE COLOR PALETTE & DESIGN METADATA
+
+```json
+{
+  "name": "InsightDesk Corporate Slate",
+  "dataColors": [
+    "#1E293B", 
+    "#0EA5E9", 
+    "#10B981", 
+    "#EF4444", 
+    "#F59E0B", 
+    "#8B5CF6", 
+    "#EC4899", 
+    "#64748B"
+  ],
+  "background": "#F8FAFC",
+  "foreground": "#0F172A",
+  "tableAccent": "#0EA5E9"
+}
+```
+* **Font Family:** `Segoe UI` (Primary), `Segoe UI Semibold` (Headers)
+* **Border Radius:** `8px` on visual cards.
+* **Margins & Grid Alignment:** `12px` padding on all visuals inside Bento Grid containers.

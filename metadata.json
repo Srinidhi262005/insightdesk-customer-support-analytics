@@ -1,0 +1,6 @@
+{
+  "name": "InsightDesk",
+  "description": "Customer Support Analytics Platform with advanced enterprise-grade BI dashboards, SQL Business Analysis sandbox, and Python pre-processing walkthroughs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
